@@ -13,7 +13,7 @@ Requires Node 24 (`.nvmrc`; run `nvm use`). CI builds on Node 24 too.
 ```sh
 npm i                 # install (npm is canonical; CI uses `npm ci`. bun.lockb also exists)
 npm run dev           # dev server on http://localhost:8080
-npm run build         # production build to dist/ (also copies index.html -> 404.html)
+npm run build         # production build to dist/: vite build, then pre-renders the landing page (see Deployment)
 npm run lint          # eslint (includes React Compiler rules from eslint-plugin-react-hooks 7)
 npm test              # vitest run (jsdom, setup in src/test/setup.ts)
 npx vitest run src/path/to/file.test.ts   # single test file
@@ -29,7 +29,7 @@ Tests live next to source as `src/**/*.{test,spec}.{ts,tsx}` (e.g. `src/componen
 
 ## Deployment
 
-Push to `main` → `.github/workflows/deploy-pages.yml` builds and deploys `dist/` to GitHub Pages at `https://lovelink.merchandice.in`. Env values come from repo Actions variables/secrets. Because GitHub Pages has no server-side routing, the Vite plugin in `vite.config.ts` copies `index.html` to `404.html` so client routes like `/:slug` work. Changing domains means updating `public/CNAME`, URLs in `index.html`, `public/sitemap.xml`, `public/robots.txt`, and Supabase Auth redirect/Site URL settings.
+Push to `main` → `.github/workflows/deploy-pages.yml` builds and deploys `dist/` to GitHub Pages at `https://lovelink.merchandice.in`. Env values come from repo Actions variables/secrets. Because GitHub Pages has no server-side routing, the Vite plugin in `vite.config.ts` copies `index.html` to `404.html` so client routes like `/:slug` work; the copy is marked `noindex` and drops the canonical, since only `/` should be indexed. After that, `npm run build` runs an SSR build of `src/prerender.tsx` and `prerender.mjs` injects the rendered landing page into `dist/index.html` only (404.html keeps an empty root so slug pages don't flash the homepage). The landing markup lives in `src/components/landing/LandingContent.tsx`, which must not import `AuthContext` or the Supabase client (they can't load in Node); `Index.tsx` wraps it with the auth-aware CTA. Non-landing routes are `React.lazy` in `App.tsx`. Changing domains means updating `public/CNAME`, URLs in `index.html`, `public/sitemap.xml`, `public/robots.txt`, and Supabase Auth redirect/Site URL settings.
 
 Google Analytics is injected at build time by a Vite plugin only when `VITE_GA_MEASUREMENT_ID` is set (with `send_page_view: false`); `GoogleAnalyticsRouteTracker` sends page views on route changes.
 
